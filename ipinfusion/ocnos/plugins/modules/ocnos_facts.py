@@ -154,10 +154,8 @@ import re
 import traceback
 
 from ansible_collections.ipinfusion.ocnos.plugins.module_utils.ocnos import run_commands, ocnos_argument_spec, check_args
-from ansible.module_utils._text import to_text
+from ansible.module_utils.common.text.converters import to_text
 from ansible.module_utils.basic import AnsibleModule
-from ansible.module_utils.six import iteritems
-from ansible.module_utils.six.moves import zip
 from ansible.module_utils.connection import ConnectionError
 
 
@@ -486,7 +484,7 @@ class Interfaces(FactsBase):
     def populate_neighbors(self, neighbors):
         facts = dict()
         try:
-            for key, value in iteritems(neighbors):
+            for key, value in neighbors.items():
                 neigh = dict()
                 neigh['Remote Chassis ID'] = self.parse_neigh_chasisID(value) or "N/A"
                 neigh['Remote Port'] = self.parse_neigh_port(value) or "N/A"
@@ -500,7 +498,7 @@ class Interfaces(FactsBase):
     def populate_interfaces(self, interfaces):
         facts = dict()
         try:
-            for key, value in iteritems(interfaces):
+            for key, value in interfaces.items():
                 intf = dict()
                 intf['description'] = self.parse_description(value) or "N/A"
                 intf['macaddress'] = self.parse_macaddress(value) or "N/A"
@@ -847,14 +845,16 @@ def main():
                 warnings.append(f"Failed to populate facts for {inst.__class__.__name__}: {str(exc)}")
 
         ansible_facts = dict()
-        for key, value in iteritems(facts):
+        for key, value in facts.items():
             try:
                 ansible_facts['ansible_net_%s' % key] = value
             except Exception as exc:
                 warnings.append(f"Failed to process fact key {key}: {str(exc)}")
 
         check_args(module, warnings)
-        module.exit_json(ansible_facts=ansible_facts, warnings=warnings)
+        for warning in warnings:
+            module.warn(warning)
+        module.exit_json(ansible_facts=ansible_facts)
 
     except Exception as exc:
         module.fail_json(msg=f"Unexpected error in main execution: {str(exc)}", 

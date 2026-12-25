@@ -159,8 +159,8 @@ def main():
     if source is not None:
         warnings.append("source parameter is not effective in OcNOS")
 
-    if warnings:
-        results["warnings"] = warnings
+    for warning in warnings:
+        module.warn(warning)
 
     connection = get_connection(module)
     if ipproto == "ip":

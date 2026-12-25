@@ -26,7 +26,7 @@ from ansible_collections.ansible.netcommon.plugins.action.network import ActionM
 from ansible_collections.ipinfusion.ocnos.plugins.module_utils.ocnos import ocnos_provider_spec
 from ansible_collections.ansible.netcommon.plugins.module_utils.network.common.utils import load_provider
 from ansible.module_utils.connection import Connection
-from ansible.module_utils._text import to_text
+from ansible.module_utils.common.text.converters import to_text
 from ansible.utils.display import Display
 
 try:
@@ -120,6 +120,5 @@ class ActionModule(ActionNetworkModule):
             searchpath.append(self._task._role._role_path)
             searchpath.extend(role._role_path for role in self._task.get_dep_chain() or [])
         searchpath.append(os.path.dirname(source))
-        self._templar.environment.loader.searchpath = searchpath
-
-        self._task.args['src'] = self._templar.template(trust_as_template(template_data))
+        templar = self._templar.copy_with_new_env(searchpath=searchpath, available_variables=self._templar.available_variables)
+        self._task.args['src'] = templar.template(trust_as_template(template_data))
