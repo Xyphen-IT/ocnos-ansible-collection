@@ -221,11 +221,27 @@ from ansible_collections.ipinfusion.ocnos.plugins.module_utils.ocnos import run_
 from ansible_collections.ipinfusion.ocnos.plugins.module_utils.ocnos import ocnos_argument_spec
 from ansible_collections.ansible.netcommon.plugins.module_utils.network.common.config import NetworkConfig, dumps
 
+def nest_address_families(config):
+    """OcNOS prints the lines of an address-family at the level of the address-family
+    itself. Indent them, so they are sent inside it and not in the router."""
+    lines = []
+    family_indent = None
+    for line in config.splitlines():
+        indent = len(line) - len(line.lstrip())
+        inside = family_indent is not None and line.strip() and indent <= family_indent
+        lines.append(' ' * (family_indent + 1 - indent) + line if inside else line)
+        if line.strip().startswith('exit-address-family') or (family_indent is not None and indent < family_indent):
+            family_indent = None
+        elif line.strip().startswith('address-family '):
+            family_indent = indent
+    return '\n'.join(lines)
+
+
 def get_running_config(module):
     contents = module.params['running_config']
     if not contents:
         contents = get_config(module)
-    return NetworkConfig(indent=1, contents=contents)
+    return NetworkConfig(indent=1, contents=nest_address_families(contents))
 
 
 def save_config(module, result):
@@ -241,10 +257,11 @@ def save_config(module, result):
 def get_candidate(module):
     candidate = NetworkConfig(indent=1)
     if module.params['src']:
-        if os.path.isfile(module.params['src']):
-            candidate.loadfp(module.params['src'])
-        else:
-            candidate.load(module.params['src'])
+        src = module.params['src']
+        if os.path.isfile(src):
+            with open(src) as config_file:
+                src = config_file.read()
+        candidate.load(nest_address_families(src))
     elif module.params['lines']:
         parents = module.params['parents'] or list()
         candidate.add(module.params['lines'], parents=parents)
